@@ -8,6 +8,11 @@ JiffyPay is a digital wallet built with PHP and MariaDB as a database project. I
 
 It is a demo: no real money or card network is involved.
 
+## Demo
+
+[![Watch the 25-second JiffyPay demo](docs/screenshots/dashboard.png)](jiffypay.mp4)
+
+[Watch the 25-second demo](jiffypay.mp4)
 ## Screenshots
 
 ![Customer dashboard](docs/screenshots/dashboard.png)
