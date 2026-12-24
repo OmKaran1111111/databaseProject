@@ -31,3 +31,28 @@ h5{font-size:1.125rem}
 .virtual-card-ui .text-muted{color:var(--panel)!important}
 .card-number{letter-spacing:.08em;font-size:1.05rem}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.text-white{color:var(--ink)!important}
+.virtual-card-ui .text-white{color:var(--panel)!important}
+
+/* Phones */
+@media(max-width:40rem){
+body{padding-bottom:env(safe-area-inset-bottom)}
+.glass-card{padding:1rem}
+.navbar .container{flex-wrap:wrap;gap:.5rem}.navbar .text-main{display:none}
+.row{--bs-gutter-y:.75rem}
+.display-4{font-size:2rem}
+.btn{min-height:44px}.btn-close{min-width:44px;min-height:44px}
+.accordion-body{padding:.75rem}.accordion-body .d-flex.gap-2,.list-group .d-flex.gap-2{flex-direction:column}
+.accordion-body .d-flex.gap-2 .btn,.list-group .d-flex.gap-2 .btn{width:100%!important}
+.list-group a,.list-group p{overflow-wrap:anywhere}
+.nav-pills{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.nav-pills .nav-link{white-space:nowrap}
+/* each table row becomes a labelled block */
+.table thead{display:none}
+.table,.table tbody,.table tr,.table td{display:block;width:100%}
+.table tr{border-bottom:1px solid var(--rule);padding:.75rem 0}
+.table td{display:flex;justify-content:space-between;gap:1rem;border:0;padding:.2rem 0;white-space:normal;text-align:right!important;overflow-wrap:anywhere}
+.table td[data-label]::before{content:attr(data-label);color:var(--soft);font-weight:400;text-align:left}
+.table td:empty{display:none}
+.table td .btn{width:100%}
+}
+@media(max-width:40rem){.table td[data-label="Action"]::before{content:none}.col-md-3{width:50%}.col-md-3 .glass-card{height:100%}}

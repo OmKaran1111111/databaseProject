@@ -437,5 +437,6 @@ function openDisputeModal(txId, refCode) {
     modal.show();
 }
 </script>
+<script src="assets/js/responsive.js"></script>
 </body>
 </html>
