@@ -7,8 +7,8 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'customer') {
 }
 
 $user_id = $_SESSION['user_id'];
-$message = '';
-$messageType = '';
+[$message, $messageType] = $_SESSION['flash'] ?? ['', ''];
+unset($_SESSION['flash']);
 
 // Fetch Wallet
 $stmt = $pdo->prepare("SELECT id, wallet_number, balance, currency FROM wallets WHERE user_id = ?");
@@ -57,10 +57,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $messageType = "danger";
                 } else {
                     try {
+                        $pdo->beginTransaction(); // procedure must be all-or-nothing
                         $stmt = $pdo->prepare("CALL process_p2p_transfer(?, ?, ?, @ref, @status, @msg)");
                         $stmt->execute([$wallet_id, $recipient_number, $amount]);
                         
                         $res = $pdo->query("SELECT @ref AS ref, @status AS status, @msg AS msg")->fetch();
+                        $pdo->commit();
                         
                         // Refresh balance
                         $stmt = $pdo->prepare("SELECT balance FROM wallets WHERE id = ?");
@@ -68,18 +70,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $wallet['balance'] = $stmt->fetchColumn();
 
                         if ($res['status'] === 'pending') {
-                            $message = "Transfer placed on hold: " . htmlspecialchars($res['msg']) . " Ref: " . htmlspecialchars($res['ref']);
+                            $message = "Transfer placed on hold: " . $res['msg'] . " Ref: " . $res['ref'];
                             $messageType = "warning";
                         } else {
-                            $message = "Transfer successful! Ref: " . htmlspecialchars($res['ref']);
+                            $message = "Transfer successful! Ref: " . $res['ref'];
                             $messageType = "success";
                         }
                     } catch (PDOException $e) {
+                        if ($pdo->inTransaction()) $pdo->rollBack();
                         $error_msg = $e->getMessage();
                         if (strpos($error_msg, 'SQLSTATE[45000]') !== false) {
                             preg_match("/1644 (.*)/", $error_msg, $matches);
                             $clean_msg = isset($matches[1]) ? $matches[1] : "Validation failed.";
-                            $message = "Transaction failed: " . htmlspecialchars($clean_msg);
+                            $message = "Transaction failed: " . $clean_msg;
                         } else {
                             $message = "Transaction failed: System error.";
                         }
@@ -120,14 +123,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     });
 
                     if ($result['success']) {
-                        $message = "Successfully added $" . number_format($amount, 2) . " to your wallet. Ref: " . htmlspecialchars($result['data']);
+                        $message = "Successfully added $" . number_format($amount, 2) . " to your wallet. Ref: " . $result['data'];
                         $messageType = "success";
                         // Refresh balance
                         $stmt = $pdo->prepare("SELECT balance FROM wallets WHERE id = ?");
                         $stmt->execute([$wallet_id]);
                         $wallet['balance'] = $stmt->fetchColumn();
                     } else {
-                        $message = "Failed to add funds: " . htmlspecialchars($result['message']);
+                        $message = "Failed to add funds: " . $result['message'];
                         $messageType = "danger";
                     }
                 }
@@ -163,13 +166,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $result = run_transaction($pdo, function($pdo) use ($transaction_id, $wallet_id, $user_id, $reason) {
                     // Check if transaction exists and belongs to user
-                    $stmt = $pdo->prepare("SELECT id, amount, sender_wallet_id, receiver_wallet_id, status FROM transactions WHERE id = ? AND sender_wallet_id = ? FOR UPDATE");
+                    $stmt = $pdo->prepare("SELECT id, amount, sender_wallet_id, receiver_wallet_id, status, notes FROM transactions WHERE id = ? AND sender_wallet_id = ? FOR UPDATE");
                     $stmt->execute([$transaction_id, $wallet_id]);
                     $trx = $stmt->fetch();
                     
                     if (!$trx) throw new Exception("Invalid transaction.");
                     if ($trx['status'] !== 'completed') throw new Exception("Only completed transactions can be disputed.");
                     
+                    $stmt = $pdo->prepare("SELECT COUNT(*) FROM disputes WHERE transaction_id = ?");
+                    $stmt->execute([$transaction_id]);
+                    if ($stmt->fetchColumn() || $trx['notes'] === 'Dispute Refund') throw new Exception("This transaction has already been disputed.");
+                    $stmt = $pdo->prepare("SELECT balance FROM wallets WHERE id = ? FOR UPDATE");
+                    $stmt->execute([$trx['receiver_wallet_id']]);
+                    if ($stmt->fetchColumn() < $trx['amount']) throw new Exception("The recipient no longer has enough funds to hold. Contact compliance.");
+
                     // Deduct from receiver (Escrow simulation)
                     $stmt = $pdo->prepare("UPDATE wallets SET balance = balance - ? WHERE id = ?");
                     $stmt->execute([$trx['amount'], $trx['receiver_wallet_id']]);
@@ -197,8 +207,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST') flash_redirect($message, $messageType);
+
 // Fetch Statements using the View
-$stmt = $pdo->prepare("SELECT * FROM view_user_statements WHERE wallet_id = ? ORDER BY created_at DESC LIMIT 10");
+$stmt = $pdo->prepare("SELECT * FROM view_user_statements WHERE wallet_id = ? ORDER BY created_at DESC, transaction_id DESC LIMIT 10");
 $stmt->execute([$wallet_id]);
 $statements = $stmt->fetchAll();
 
@@ -215,12 +227,12 @@ $cards = $stmt->fetchAll();
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Customer Dashboard - JiffyPay</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="assets/css/style.css" rel="stylesheet">
 </head>
 <body>
 
-<nav class="navbar navbar-expand-lg navbar-dark navbar-glass py-3 mb-4">
+<nav class="navbar navbar-expand-lg navbar-glass py-3 mb-4">
   <div class="container">
     <a class="navbar-brand fs-4" href="#">JiffyPay</a>
     <div class="d-flex align-items-center">
@@ -240,7 +252,7 @@ $cards = $stmt->fetchAll();
         <div class="col-md-4">
             <div class="glass-card h-100 position-relative">
                 <h5 class="text-muted-custom">Available Balance</h5>
-                <h1 class="display-4 fw-bold text-gradient mb-3">
+                <h1 class="display-4 fw-bold mb-3">
                     <?= htmlspecialchars($wallet['currency']) ?> <?= number_format($wallet['balance'], 2) ?>
                 </h1>
                 <p class="mb-3 text-muted-custom small">Wallet Number: <span class="text-white fw-bold"><?= htmlspecialchars($wallet['wallet_number']) ?></span></p>
@@ -252,7 +264,7 @@ $cards = $stmt->fetchAll();
         <div class="col-md-4">
             <div class="glass-card h-100">
                 <h5 class="mb-3">Send Money</h5>
-                <form method="POST">
+                <form method="POST"><?= csrf_field() ?>
                     <input type="hidden" name="action" value="transfer">
                     <div class="mb-3">
                         <input type="text" name="recipient_number" class="form-control form-control-glass" placeholder="Recipient Wallet Number" required>
@@ -270,7 +282,7 @@ $cards = $stmt->fetchAll();
             <div class="glass-card h-100 d-flex flex-column">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h5 class="mb-0">Virtual Cards</h5>
-                    <form method="POST" class="m-0">
+                    <form method="POST" class="m-0"><?= csrf_field() ?>
                         <input type="hidden" name="action" value="generate_card">
                         <button type="submit" class="btn btn-sm btn-outline-custom">+ New Burner</button>
                     </form>
@@ -284,7 +296,7 @@ $cards = $stmt->fetchAll();
                                     <span class="badge bg-secondary"><?= ucfirst($card['card_type']) ?></span>
                                     <span class="text-muted small">VISA</span>
                                 </div>
-                                <div class="card-number mb-2 text-white">
+                                <div class="card-number mb-2">
                                     <?= chunk_split($card['card_number'], 4, ' ') ?>
                                 </div>
                                 <div class="d-flex justify-content-between text-muted small">
@@ -324,7 +336,7 @@ $cards = $stmt->fetchAll();
                                 <tr>
                                     <td><?= date('M j, Y H:i', strtotime($stmt_row['created_at'])) ?></td>
                                     <td><?= htmlspecialchars($stmt_row['reference_code']) ?></td>
-                                    <td><span class="badge bg-dark border text-capitalize"><?= htmlspecialchars($stmt_row['transaction_type']) ?></span></td>
+                                    <td><span class="badge border text-capitalize"><?= htmlspecialchars($stmt_row['transaction_type']) ?></span></td>
                                     <td>
                                         <?php if($stmt_row['status'] == 'completed'): ?>
                                             <span class="badge bg-success">Completed</span>
@@ -339,7 +351,7 @@ $cards = $stmt->fetchAll();
                                     </td>
                                     <td class="text-end fw-bold"><?= number_format($stmt_row['running_balance'], 2) ?></td>
                                     <td>
-                                        <?php if ($stmt_row['amount_change'] < 0 && $stmt_row['status'] == 'completed'): ?>
+                                        <?php if ($stmt_row['amount_change'] < 0 && $stmt_row['status'] == 'completed' && $stmt_row['transaction_type'] == 'transfer'): ?>
                                             <button class="btn btn-sm btn-outline-danger" onclick="openDisputeModal(<?= $stmt_row['transaction_id'] ?>, '<?= htmlspecialchars($stmt_row['reference_code']) ?>')">Dispute</button>
                                         <?php endif; ?>
                                     </td>
@@ -357,14 +369,14 @@ $cards = $stmt->fetchAll();
 </div>
 
 <!-- Dispute Modal (Single Instance) -->
-<div class="modal fade" id="disputeModal" tabindex="-1" data-bs-theme="dark">
+<div class="modal fade" id="disputeModal" tabindex="-1">
   <div class="modal-dialog">
     <div class="modal-content glass-card">
       <div class="modal-header border-bottom border-secondary">
         <h5 class="modal-title">Dispute Transaction</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
-      <form method="POST">
+      <form method="POST"><?= csrf_field() ?>
           <div class="modal-body">
             <input type="hidden" name="action" value="dispute">
             <input type="hidden" name="transaction_id" id="dispute_transaction_id" value="">
@@ -373,7 +385,7 @@ $cards = $stmt->fetchAll();
                 <label class="form-label">Reason for dispute</label>
                 <textarea name="reason" class="form-control form-control-glass" rows="3" required></textarea>
             </div>
-            <p class="small text-warning">Funds will be moved to Escrow until Compliance reviews.</p>
+            <p class="small">Funds will be moved to Escrow until Compliance reviews.</p>
           </div>
           <div class="modal-footer border-top border-secondary">
             <button type="button" class="btn btn-outline-custom" data-bs-dismiss="modal">Cancel</button>
@@ -385,14 +397,14 @@ $cards = $stmt->fetchAll();
 </div>
 
 <!-- Top-Up Modal -->
-<div class="modal fade" id="topupModal" tabindex="-1" data-bs-theme="dark">
+<div class="modal fade" id="topupModal" tabindex="-1">
   <div class="modal-dialog">
     <div class="modal-content glass-card">
       <div class="modal-header border-bottom border-secondary">
         <h5 class="modal-title">Add Funds to Wallet</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
-      <form method="POST">
+      <form method="POST"><?= csrf_field() ?>
           <div class="modal-body">
             <input type="hidden" name="action" value="top_up">
             <div class="mb-3">
@@ -421,11 +433,9 @@ $cards = $stmt->fetchAll();
 function openDisputeModal(txId, refCode) {
     document.getElementById('dispute_transaction_id').value = txId;
     document.getElementById('dispute_ref_code').innerText = refCode;
-    var modal = new bootstrap.Modal(document.getElementById('disputeModal'));
+    var modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('disputeModal'));
     modal.show();
 }
 </script>
-
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

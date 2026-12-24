@@ -55,14 +55,14 @@ $all_employees = $stmt->fetchAll();
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Super Admin Dashboard - JiffyPay</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="assets/css/style.css" rel="stylesheet">
 </head>
 <body>
 
-<nav class="navbar navbar-expand-lg navbar-dark navbar-glass py-3 mb-4">
+<nav class="navbar navbar-expand-lg navbar-glass py-3 mb-4">
   <div class="container">
-    <a class="navbar-brand fs-4" href="#">JiffyPay <span class="fs-6 text-white fw-normal">| Admin Panel</span></a>
+    <a class="navbar-brand fs-4" href="#">JiffyPay <span class="fs-6 fw-normal">Admin Panel</span></a>
     <div class="d-flex align-items-center">
         <span class="text-main me-3">Welcome, <?= htmlspecialchars($_SESSION['full_name']) ?></span>
         <a href="logout.php" class="btn btn-outline-custom btn-sm">Logout</a>
@@ -77,14 +77,14 @@ $all_employees = $stmt->fetchAll();
         <?php foreach($users_stats as $stat): ?>
             <div class="col-md-3">
                 <div class="glass-card text-center">
-                    <h6 class="text-muted-custom text-uppercase">Total <?= htmlspecialchars($stat['role']) ?>s</h6>
+                    <h6 class="text-muted-custom">Total <?= htmlspecialchars($stat['role']) ?>s</h6>
                     <h2 class="text-gradient fw-bold mb-0"><?= number_format($stat['count']) ?></h2>
                 </div>
             </div>
         <?php endforeach; ?>
         <div class="col-md-3">
             <div class="glass-card text-center border-primary">
-                <h6 class="text-muted-custom text-uppercase">Total Tenants</h6>
+                <h6 class="text-muted-custom">Total Tenants</h6>
                 <h2 class="text-white fw-bold mb-0"><?= count($tenants) ?></h2>
             </div>
         </div>
@@ -96,7 +96,7 @@ $all_employees = $stmt->fetchAll();
             <div class="glass-card h-100">
                 <div class="d-flex justify-content-between align-items-center mb-4">
                     <h5 class="mb-0">Global Revenue Analytics</h5>
-                    <span class="badge bg-primary">Powered by Window Functions</span>
+                    
                 </div>
                 
                 <div class="table-responsive">
@@ -143,7 +143,7 @@ $all_employees = $stmt->fetchAll();
             <div class="glass-card h-100">
                 <h5 class="mb-4">SaaS Tenants</h5>
                 
-                <ul class="list-group list-group-flush" data-bs-theme="dark">
+                <ul class="list-group list-group-flush">
                     <?php foreach($tenants as $tenant): ?>
                         <li class="list-group-item bg-transparent border-secondary px-0">
                             <div class="d-flex justify-content-between align-items-center mb-1">
@@ -201,7 +201,7 @@ $all_employees = $stmt->fetchAll();
                                     <tr>
                                         <td><?= date('M j, Y H:i', strtotime($tx['created_at'])) ?></td>
                                         <td><?= htmlspecialchars($tx['reference_code']) ?></td>
-                                        <td><span class="badge bg-dark"><?= htmlspecialchars($tx['transaction_type']) ?></span></td>
+                                        <td><span class="badge"><?= htmlspecialchars($tx['transaction_type']) ?></span></td>
                                         <td><?= htmlspecialchars($tx['sender'] ?? 'N/A') ?></td>
                                         <td><?= htmlspecialchars($tx['receiver'] ?? 'N/A') ?></td>
                                         <td class="text-success fw-bold">$<?= number_format($tx['amount'], 2) ?></td>
@@ -292,7 +292,7 @@ $all_employees = $stmt->fetchAll();
                                     <?php foreach($all_employees as $emp): ?>
                                     <tr>
                                         <td><?= $emp['id'] ?></td>
-                                        <td><span class="badge <?= $emp['role'] == 'admin' ? 'bg-danger' : 'bg-info text-dark' ?> text-uppercase"><?= htmlspecialchars($emp['role']) ?></span></td>
+                                        <td><span class="badge <?= $emp['role'] == 'admin' ? 'bg-danger' : 'bg-info text-dark' ?>"><?= htmlspecialchars($emp['role']) ?></span></td>
                                         <td><?= htmlspecialchars($emp['full_name']) ?></td>
                                         <td><?= htmlspecialchars($emp['email']) ?></td>
                                         <td><?= date('M j, Y', strtotime($emp['created_at'])) ?></td>

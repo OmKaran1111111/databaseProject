@@ -37,6 +37,18 @@ try {
     die("Database connection failed: " . $e->getMessage());
 }
 
+// CSRF protection for every form post
+$_SESSION['csrf'] ??= bin2hex(random_bytes(32));
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !hash_equals($_SESSION['csrf'], $_POST['csrf'] ?? '')) {
+    http_response_code(403); die('Your session expired. Go back, reload the page and try again.');
+}
+function csrf_field() { return '<input type="hidden" name="csrf" value="'.$_SESSION['csrf'].'">'; }
+// Redirect after POST so a refresh never repeats a payment
+function flash_redirect($message, $type) {
+    if ($message) $_SESSION['flash'] = [$message, $type];
+    header('Location: ' . basename($_SERVER['PHP_SELF'])); exit;
+}
+
 /**
  * Utility function to handle ACID transactions for financial movements
  */

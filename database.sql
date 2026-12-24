@@ -128,6 +128,9 @@ INSERT INTO wallets (user_id, wallet_number, balance) VALUES
 (5, 'W-1000000003', 2500.00),
 (6, 'W-1000000004', 3000.00);
 
+INSERT INTO transactions (reference_code, receiver_wallet_id, amount, transaction_type, status, notes)
+SELECT CONCAT('OPEN-', id), id, balance, 'top_up', 'completed', 'Opening balance' FROM wallets;
+
 DROP VIEW IF EXISTS view_user_statements;
 CREATE VIEW view_user_statements AS
 SELECT 
@@ -147,10 +150,11 @@ SELECT
             WHEN t.sender_wallet_id = w.id THEN -t.amount
             ELSE t.amount
         END
-    ) OVER (PARTITION BY w.id ORDER BY t.created_at ASC) as running_balance
+    ) OVER (PARTITION BY w.id ORDER BY t.created_at ASC, t.id ASC) as running_balance
 FROM transactions t
 JOIN wallets w ON t.sender_wallet_id = w.id OR t.receiver_wallet_id = w.id
-WHERE t.status IN ('completed', 'escrow');
+WHERE t.status IN ('completed', 'escrow')
+   OR (t.status = 'pending' AND t.sender_wallet_id = w.id);
 
 DROP VIEW IF EXISTS view_active_disputes;
 CREATE VIEW view_active_disputes AS
@@ -286,6 +290,9 @@ BEGIN
             UPDATE fraud_logs SET status = 'confirmed_fraud' WHERE id = p_log_id;
         END IF;
     ELSEIF v_trans_status = 'completed' THEN
+        IF p_resolution = 'approve' THEN
+            UPDATE fraud_logs SET status = 'cleared' WHERE id = p_log_id;
+        END IF;
         IF p_resolution = 'revert' THEN
             UPDATE wallets SET balance = balance - v_amount WHERE id = v_receiver_wallet;
             UPDATE wallets SET balance = balance + v_amount WHERE id = v_sender_wallet;

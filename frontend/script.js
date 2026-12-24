@@ -1,4 +1,4 @@
-const apiBase = 'http://localhost/databaseProject/backend';
+const apiBase = '../backend';
 
 const state = {
     dashboard: null
@@ -132,7 +132,7 @@ function renderCardTable(data) {
     elements.cardTableBody.innerHTML = data.map(c => `
         <tr>
             <td>${c.user_id}</td>
-            <td>${c.card_label}</td>
+            <td>${escapeHtml(c.card_label)}</td>
             <td>${c.card_type}</td>
             <td>${c.masked_number}</td>
             <td>${formatCurrency(c.spending_limit)}</td>
@@ -146,7 +146,7 @@ function renderDisputeTable(data) {
         <tr>
             <td>#${d.id}</td>
             <td>${d.customer_id}</td>
-            <td>${d.reason}</td>
+            <td>${escapeHtml(d.reason)}</td>
             <td>${d.status}</td>
         </tr>
     `).join('');
@@ -154,7 +154,7 @@ function renderDisputeTable(data) {
 
 function populateSelect(select, data, valueKey, labelKey) {
     select.innerHTML = data.map(item =>
-        `<option value="${item[valueKey]}">${item[labelKey]}</option>`
+        `<option value="${item[valueKey]}">${escapeHtml(item[labelKey])}</option>`
     ).join('');
 }
 
@@ -171,6 +171,8 @@ function renderDashboard() {
     populateSelect(elements.receiverWalletSelect, d.customers, 'id', 'full_name');
     populateSelect(elements.cardCustomerSelect, d.customers, 'id', 'full_name');
     populateSelect(elements.disputeCustomerSelect, d.customers, 'id', 'full_name');
+    populateSelect(elements.disputeTransactionSelect, d.transactions, 'id', 'reference_code');
+    populateSelect(elements.resolveDisputeSelect, d.disputes.filter(x => x.status === 'open'), 'id', 'id');
 }
 
 async function loadDashboard() {
@@ -217,7 +219,7 @@ function attachHandlers() {
         e.preventDefault();
         const f = new FormData(e.target);
 
-        submitJson(`${apiBase}/transfers.php`, {
+        submitJson(`${apiBase}/transfer.php`, {
             senderWalletId: f.get('senderWalletId'),
             receiverWalletId: f.get('receiverWalletId'),
             amount: f.get('amount')
@@ -247,6 +249,12 @@ function attachHandlers() {
         }, 'Dispute created', e.target);
     });
 }
+
+elements.resolveForm.addEventListener('submit', e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    submitJson(`${apiBase}/disputes.php`, { disputeId: f.get('disputeId'), approved: f.get('approved') }, 'Case resolved', e.target);
+});
 
 function attachNav() {
     elements.navTabs.forEach(btn => {

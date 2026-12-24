@@ -43,7 +43,7 @@ $data['metrics'] = [
     "totalVolume" => $totalVolume,
     "activeCards" => count($data['cards']),
     "openAlerts" => 0,
-    "openDisputes" => count($data['disputes'])
+    "openDisputes" => count(array_filter($data['disputes'], fn($x) => $x['status'] === 'open'))
 ];
 
 /* ---------------- EXTRA FIELDS (for JS compatibility) ---------------- */

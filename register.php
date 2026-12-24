@@ -21,6 +21,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = "All fields are required.";
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $error = "Invalid email format.";
+    } elseif (strlen($password) < 8) {
+        $error = "Use a password with at least 8 characters.";
     } else {
         // Check if email already exists
         $stmt = $pdo->prepare("SELECT id FROM users WHERE email = ?");
@@ -48,6 +50,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt = $pdo->prepare("INSERT INTO wallets (user_id, wallet_number, balance) VALUES (?, ?, ?)");
                 $stmt->execute([$user_id, $wallet_number, $promo_balance]);
                 
+                $pdo->prepare("INSERT INTO transactions (reference_code, receiver_wallet_id, amount, transaction_type, status, notes) VALUES (?, ?, ?, 'top_up', 'completed', 'Welcome bonus')")
+                    ->execute(['BON-' . strtoupper(uniqid()), $pdo->lastInsertId(), $promo_balance]);
                 return true;
             });
             
@@ -69,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <!-- Custom CSS -->
     <link href="assets/css/style.css" rel="stylesheet">
 </head>
@@ -93,7 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <?php endif; ?>
 
                 <?php if (!$success): ?>
-                    <form method="POST" action="">
+                    <form method="POST" action=""><?= csrf_field() ?>
                         <div class="mb-3 text-start">
                             <label class="form-label text-muted-custom">Full Name</label>
                             <input type="text" name="full_name" class="form-control form-control-glass" placeholder="Jane Doe" required>
@@ -104,7 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         </div>
                         <div class="mb-4 text-start">
                             <label class="form-label text-muted-custom">Password</label>
-                            <input type="password" name="password" class="form-control form-control-glass" placeholder="••••••••" required>
+                            <input type="password" name="password" minlength="8" class="form-control form-control-glass" placeholder="••••••••" required>
                         </div>
                         <button type="submit" class="btn btn-primary-custom w-100">Sign Up</button>
                     </form>

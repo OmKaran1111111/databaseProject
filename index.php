@@ -23,6 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $user = $stmt->fetch();
 
         if ($user && password_verify($password, $user['password_hash'])) {
+            session_regenerate_id(true);
             $_SESSION['user_id'] = $user['id'];
             $_SESSION['full_name'] = $user['full_name'];
             $_SESSION['role'] = $user['role'];
@@ -47,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <!-- Custom CSS -->
     <link href="assets/css/style.css" rel="stylesheet">
 </head>
@@ -64,14 +65,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <div class="alert alert-danger p-2"><?= htmlspecialchars($error) ?></div>
                 <?php endif; ?>
 
-                <form method="POST" action="">
+                <form method="POST" action=""><?= csrf_field() ?>
                     <div class="mb-3 text-start">
                         <label class="form-label text-muted-custom">Email Address</label>
-                        <input type="email" name="email" class="form-control form-control-glass" placeholder="john@example.com" required value="john@example.com">
+                        <input type="email" name="email" class="form-control form-control-glass" placeholder="john@example.com" required>
                     </div>
                     <div class="mb-4 text-start">
                         <label class="form-label text-muted-custom">Password</label>
-                        <input type="password" name="password" class="form-control form-control-glass" placeholder="••••••••" required value="password123">
+                        <input type="password" name="password" class="form-control form-control-glass" placeholder="••••••••" required>
                         <small class="text-muted mt-1">Default test pass is 'password123'</small>
                     </div>
                     <button type="submit" class="btn btn-primary-custom w-100">Sign In</button>
